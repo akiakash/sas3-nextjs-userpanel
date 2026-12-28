@@ -1,229 +1,124 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { AlertCircle, ArrowLeft, Gavel, Heart, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { type AuctionLot, getLot, getUssImages } from '@/lib/auction-api';
-import { ApiError } from '@/lib/api-client';
-import {
-  addToWishlist,
-  getWishlistLotIds,
-  removeWishlistByLotId,
-} from '@/lib/customer-wishlist-api';
+import { useParams, useRouter } from 'next/navigation';
+import { ArrowLeft, Heart } from 'lucide-react';
 import SendForBidModal from '@/components/customer/SendForBidModal';
-import { formatAuctionPrice, formatAuctionResultPrice, formatAuctionResult } from './auction-utils';
+import PhotoGallery from '@/components/home/StockPhotoCollage';
+import { LoadError, LoadingBlocks } from '@/components/ui/states';
+import { useLoad } from '@/hooks/use-load';
+import { useSavedLots } from '@/hooks/use-saved-lots';
+import { type AuctionLot, getLot, getUssImages } from '@/lib/auction-api';
+import { formatDay, formatUnit } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { formatAuctionPrice, formatAuctionResult, formatAuctionResultPrice, formatLotMileage, formatPastPrices, lotTitle } from './auction-utils';
 
 export default function AuctionLotDetailView() {
-  const params = useParams();
-  const lotId = decodeURIComponent(String(params.lotId ?? ''));
-  const [lot, setLot] = useState<AuctionLot | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [ussImages, setUssImages] = useState<string[] | null>(null);
-  const [loadingUss, setLoadingUss] = useState(false);
-  const [ussError, setUssError] = useState<string | null>(null);
-  const [bidOpen, setBidOpen] = useState(false);
-  const [wishlisted, setWishlisted] = useState(false);
-  const [wishlistBusy, setWishlistBusy] = useState(false);
+  const params = useParams<{ lotId: string }>();
+  const router = useRouter();
+  const lotId = decodeURIComponent(params.lotId);
+  const load = useCallback(() => getLot(lotId), [lotId]);
+  const { data: lot, error, loading, reload } = useLoad(load);
 
-  useEffect(() => {
-    if (!lotId) return;
-    getLot(lotId)
-      .then(setLot)
-      .catch(err => setLoadError(err instanceof Error ? err.message : 'Lot not found'));
-  }, [lotId]);
-
-  useEffect(() => {
-    if (!lotId) return;
-    void getWishlistLotIds()
-      .then(ids => setWishlisted(ids.includes(lotId)))
-      .catch(() => undefined);
-  }, [lotId]);
-
-  const toggleWishlist = async () => {
-    if (!lot?.lotId || wishlistBusy) return;
-    setWishlistBusy(true);
-    try {
-      if (wishlisted) {
-        await removeWishlistByLotId(lot.lotId);
-        setWishlisted(false);
-        toast.success('Removed from wishlist');
-      } else {
-        await addToWishlist(lot.lotId);
-        setWishlisted(true);
-        toast.success('Saved to wishlist');
-      }
-    } catch (error) {
-      toast.error(
-        error instanceof ApiError ? error.message : 'Wishlist update failed',
-      );
-    } finally {
-      setWishlistBusy(false);
-    }
-  };
-
-  const loadUssImages = async () => {
-    if (!lot) return;
-    setLoadingUss(true);
-    setUssError(null);
-    try {
-      const res = await getUssImages({
-        date: lot.lotDate,
-        auctionId: lot.auctRef,
-        lotNumber: lot.bid,
-      });
-      setUssImages(res.imagesUrls);
-    } catch (err) {
-      setUssImages([]);
-      setUssError(err instanceof Error ? err.message : 'USS images unavailable');
-    } finally {
-      setLoadingUss(false);
-    }
-  };
-
-  if (loadError) {
-    return (
-      <div className="auction-page">
-        <Link href="/vehicles/auction" className="auction-back-link">
-          <ArrowLeft size={16} /> Back to search
-        </Link>
-        <div className="auction-error-banner">
-          <AlertCircle size={18} />
-          <span>{loadError}</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (!lot) {
-    return (
-      <div className="auction-page">
-        <p className="auction-loading">Loading lot…</p>
-      </div>
-    );
+  // Opened from the results, Back keeps the search. Opened from a link, it goes to the search page.
+  function goBack(event: React.MouseEvent) {
+    if (window.history.length <= 1) return;
+    event.preventDefault();
+    router.back();
   }
 
   return (
-    <div className="auction-page auction-detail-page">
-      <Link href="/vehicles/auction" className="auction-back-link">
-        <ArrowLeft size={16} /> Back to search
-      </Link>
-
-      <header className="auction-detail-head">
-        <div>
-          <p className="auction-page-eyebrow">{lot.auctionName} · {lot.lotDate}</p>
-          <h1 className="auction-page-title">
-            {lot.company} {lot.modelNameEn}
-          </h1>
-          <p className="auction-page-subtitle">
-            Lot {lot.bid} · {lot.modelTypeEn} · {lot.modelYearEn}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setBidOpen(true)}
-              className="red-gradient-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold"
-            >
-              <Gavel size={14} />
-              Send for Bid
-            </button>
-            <button
-              type="button"
-              onClick={() => void toggleWishlist()}
-              disabled={wishlistBusy}
-              className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs font-bold text-zinc-800 shadow-sm transition hover:border-red-300 hover:text-red-600 disabled:opacity-60"
-            >
-              <Heart
-                size={14}
-                className={wishlisted ? 'fill-red-600 text-red-600' : ''}
-              />
-              {wishlisted ? 'Saved to Wishlist' : 'Add to Wishlist'}
-            </button>
-          </div>
-        </div>
-        <dl className="auction-detail-prices">
-          <div>
-            <dt>Start</dt>
-            <dd>{formatAuctionPrice(lot.startPrice, { allowZero: true })}</dd>
-          </div>
-          <div>
-            <dt>End</dt>
-            <dd>{formatAuctionResultPrice(lot.endPrice, formatAuctionResult(lot).tone)}</dd>
-          </div>
-        </dl>
-      </header>
-
-      <div className="auction-detail-grid">
-        <section className="auction-detail-panel">
-          <h2>Photos</h2>
-          <div className="auction-gallery">
-            {lot.imageUrls.map(url => (
-              <a key={url} href={url} target="_blank" rel="noreferrer" className="auction-gallery-item">
-                <img src={url} alt="" loading="lazy" />
-              </a>
-            ))}
-          </div>
-
-          <div className="auction-uss-section">
-            {ussImages === null ? (
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800 shadow-sm transition hover:border-brand-red hover:text-brand-red disabled:opacity-60"
-                onClick={loadUssImages}
-                disabled={loadingUss}
-              >
-                {loadingUss ? (
-                  <>
-                    <Loader2 size={16} className="auction-spin" />
-                    Fetching from Aleado (may take a minute)…
-                  </>
-                ) : (
-                  'Load USS auction sheet images'
-                )}
-              </button>
-            ) : ussImages.length === 0 ? (
-              <p className="auction-uss-empty">
-                {ussError ?? 'No USS images available for this lot.'}
-              </p>
-            ) : (
-              <div className="auction-gallery">
-                {ussImages.map(url => (
-                  <a key={url} href={url} target="_blank" rel="noreferrer" className="auction-gallery-item">
-                    <img src={url} alt="" loading="lazy" />
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="auction-detail-panel">
-          <h2>Vehicle details</h2>
-          <dl className="auction-detail-dl">
-            <div><dt>Score</dt><dd>{lot.scoresEn}</dd></div>
-            <div><dt>Grade</dt><dd>{lot.gradeEn}</dd></div>
-            <div><dt>Color</dt><dd>{lot.colorEn}</dd></div>
-            <div><dt>Mileage</dt><dd>{Number(lot.mileage).toLocaleString()} km</dd></div>
-            <div><dt>Displacement</dt><dd>{lot.displacement} cc</dd></div>
-            <div><dt>Transmission</dt><dd>{lot.transmissionEn}</dd></div>
-            <div><dt>Equipment</dt><dd>{lot.equipmentEn || '—'}</dd></div>
-            <div><dt>Auction ref</dt><dd>{lot.auctRef}</dd></div>
-            <div><dt>Lot ID</dt><dd className="auction-detail-mono">{lot.lotId}</dd></div>
-          </dl>
-        </section>
+    <>
+      <Link href="/vehicles/auction" onClick={goBack} className="link inline-flex items-center gap-2"><ArrowLeft size={16} aria-hidden /> Back</Link>
+      <div className="mt-5">
+        {error ? <LoadError what="This lot" message={error} onRetry={reload} /> : null}
+        {loading ? <LoadingBlocks count={2} wrapper="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" className="h-[420px]" /> : null}
+        {lot ? <LotDetail lot={lot} /> : null}
       </div>
+    </>
+  );
+}
 
-      <SendForBidModal
-        lot={lot}
-        open={bidOpen}
-        onClose={() => setBidOpen(false)}
-      />
+function LotDetail({ lot }: { lot: AuctionLot }) {
+  const { saved, busyId, toggle } = useSavedLots();
+  const [offering, setOffering] = useState(false);
+  const title = lotTitle(lot);
+  const isSaved = saved.has(lot.lotId);
+  const result = formatAuctionResult(lot);
+  const past = formatPastPrices(lot.averagePrice);
+  const facts: Array<[string, string]> = [
+    ['Auction', lot.auctionName],
+    ['Auction day', formatDay(lot.lotDate)],
+    ['Year', lot.modelYearEn],
+    ['Mileage', formatLotMileage(lot.mileage)],
+    ['Engine', formatUnit(lot.displacement, 'cc')],
+    ['Gearbox', lot.transmissionEn],
+    ['Chassis', lot.modelTypeEn],
+    ['Model grade', lot.gradeEn],
+    ['Colour', lot.colorEn],
+    ['Auction reference', lot.auctRef],
+  ];
+
+  return (
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-12">
+      <PhotoGallery urls={lot.imageUrls} alt={title} />
+      <div className="lg:sticky lg:top-[100px] lg:row-span-2">
+        <div className="flex flex-wrap items-center gap-3"><span className="plate">Lot {lot.bid || '—'}</span><span className={cn('tag', result.tone === 'available' ? 'tag-go' : result.tone === 'sold' ? 'tag-stop' : 'tag-wait')}>{result.label}</span></div>
+        <div className="mt-4 flex items-start justify-between gap-4">
+          <h1 className="display text-3xl lg:text-4xl">{title}</h1>
+          {lot.scoresEn ? <span className="grade h-14 min-w-14 text-2xl" title="Auction grade">{lot.scoresEn}</span> : null}
+        </div>
+        <p className="mt-5 text-steel">Start price</p>
+        <p className="display text-3xl tabular-nums">{formatAuctionPrice(lot.startPrice, { allowZero: true })}</p>
+        {result.tone !== 'available' ? <p className="mt-1 text-steel">Result price {formatAuctionResultPrice(lot.endPrice, result.tone)}</p> : null}
+        {past ? <p className="mt-1 text-steel">Usually sells for {past.average}. Past prices were {past.range}.</p> : null}
+        <div className="mt-5 grid grid-cols-[1fr_auto] gap-3">
+          <button type="button" className="btn btn-red" onClick={() => setOffering(true)}>Send offer</button>
+          <button type="button" className="btn btn-line" aria-pressed={isSaved} disabled={busyId !== null} onClick={() => void toggle(lot.lotId)}>
+            <Heart size={17} className={cn(isSaved && 'fill-red text-red')} aria-hidden /> {isSaved ? 'Saved' : 'Save'}
+          </button>
+        </div>
+        <dl className="sheet mt-6 grid-cols-2">
+          {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value?.trim() || '—'}</dd></div>)}
+          {lot.equipmentEn ? <div className="col-span-2"><dt>Equipment</dt><dd>{lot.equipmentEn}</dd></div> : null}
+        </dl>
+      </div>
+      <AuctionSheetImages lot={lot} />
+      <SendForBidModal lot={offering ? lot : null} onClose={() => setOffering(false)} />
     </div>
+  );
+}
+
+/** Extra pictures of the auction sheet. They come from the auction house, so they load only when asked for. */
+function AuctionSheetImages({ lot }: { lot: AuctionLot }) {
+  const [images, setImages] = useState<string[] | null>(null);
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+
+  async function load() {
+    setState('loading');
+    try {
+      const response = await getUssImages({ date: lot.lotDate, auctionId: lot.auctRef, lotNumber: lot.bid });
+      setImages(response.imagesUrls ?? []);
+      setState('idle');
+    } catch {
+      setState('failed');
+    }
+  }
+
+  return (
+    <section className="border-t pt-6">
+      <h2 className="text-lg font-semibold">Auction sheet</h2>
+      {images?.length ? <div className="mt-4"><PhotoGallery urls={images} alt="Auction sheet" /></div> : (
+        <>
+          <p className="mt-1 max-w-[60ch] text-steel">
+            {images ? 'The auction house has no sheet pictures for this lot. Ask us and we will check it for you.'
+              : state === 'failed' ? 'The pictures did not load. Not every auction house shares them.'
+                : 'Get the original sheet pictures from the auction house. This can take up to a minute.'}
+          </p>
+          {images ? null : <button type="button" className="btn btn-line mt-4" disabled={state === 'loading'} onClick={() => void load()}>{state === 'loading' ? 'Getting pictures…' : state === 'failed' ? 'Try again' : 'Get sheet pictures'}</button>}
+        </>
+      )}
+    </section>
   );
 }

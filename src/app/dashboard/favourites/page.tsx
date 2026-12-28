@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
-export default function FavouritesRedirect() {
-  redirect("/dashboard");
+/** Old address, kept so that saved links still work. */
+export default function Moved() {
+  redirect("/dashboard/wishlist");
 }

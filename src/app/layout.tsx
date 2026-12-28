@@ -1,25 +1,20 @@
 import type { Metadata } from "next";
-import { Bebas_Neue, Outfit } from "next/font/google";
+import { Archivo } from "next/font/google";
 import { Toaster } from "sonner";
 
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
-const display = Bebas_Neue({
-  weight: "400",
+const sans = Archivo({
   subsets: ["latin"],
-  variable: "--font-display",
-});
-
-const sans = Outfit({
-  subsets: ["latin"],
+  axes: ["wdth"],
   variable: "--font-sans",
 });
 
 export const metadata: Metadata = {
-  title: "SAS3 Trading — Quality Japanese Vehicles",
+  title: "SAS3 Trading | Cars from Japan's auctions",
   description:
-    "Premium Japanese vehicles delivered worldwide. Browse inventory, auctions and trusted importing services.",
+    "Search Japanese car auctions, send your offer, and have SAS3 Trading bid, check and ship the car to you.",
 };
 
 export default function RootLayout({
@@ -28,8 +23,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable}`}>
-      <body className="min-h-screen bg-white font-[family-name:var(--font-sans)] antialiased text-zinc-900">
+    <html lang="en" className={sans.variable} data-scroll-behavior="smooth">
+      <body className="min-h-svh antialiased">
         <Providers>{children}</Providers>
         <Toaster richColors position="top-right" />
       </body>

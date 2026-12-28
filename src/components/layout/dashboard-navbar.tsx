@@ -2,62 +2,47 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
 import { dashboardNavItems } from "@/components/layout/dashboard-nav-config";
+import { useAuth } from "@/contexts/auth-context";
 import { usePortalSummary } from "@/hooks/use-portal-summary";
+import { cn } from "@/lib/utils";
 
+/** Account menu: at the side on a computer, a row to swipe on a phone. */
 export function DashboardNavbar() {
   const pathname = usePathname();
+  const { user } = useAuth();
   const { summary } = usePortalSummary();
 
   return (
-    <nav
-      className="border-b border-zinc-200 bg-white shadow-sm"
-      aria-label="Dashboard navigation"
-    >
-      <div className="mx-auto flex max-w-[1400px] items-center justify-center gap-1 overflow-x-auto px-4 scrollbar-thin sm:gap-2 sm:px-6">
-        {dashboardNavItems.map((item) => {
-          const isActive = item.exact
-            ? pathname === item.to
-            : pathname === item.to || pathname.startsWith(`${item.to}/`);
-          const Icon = item.icon;
-          const badge =
-            item.badgeKey != null ? summary[item.badgeKey] : undefined;
-
-          return (
-            <Link
-              key={item.to}
-              href={item.to}
-              className={cn(
-                "relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3.5 text-sm font-semibold transition-colors",
-                isActive
-                  ? "border-brand-red text-brand-red"
-                  : "border-transparent text-zinc-600 hover:border-zinc-300 hover:text-zinc-900",
-              )}
-            >
-              <Icon
-                className="h-4 w-4 shrink-0"
-                strokeWidth={isActive ? 2.25 : 1.75}
-              />
-              <span>{item.label}</span>
-              {badge != null && badge > 0 ? (
-                <span
+    <div className="min-w-0 lg:sticky lg:top-[108px] lg:self-start">
+      <div className="mb-5 hidden px-3 lg:block">
+        <p className="font-semibold leading-snug">{user?.fullName}</p>
+        <p className="mt-0.5 text-sm text-steel">Customer {user?.referenceCode}</p>
+      </div>
+      <nav aria-label="Account" className="thin-scroll -mx-4 overflow-x-auto border-b px-4 md:-mx-8 md:px-8 lg:mx-0 lg:border-0 lg:p-0">
+        <ul className="flex lg:grid lg:gap-1">
+          {dashboardNavItems.map((item) => {
+            const active = pathname === item.to;
+            const badge = item.badgeKey ? summary[item.badgeKey] : undefined;
+            return (
+              <li key={item.to}>
+                <Link
+                  href={item.to}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
-                    isActive
-                      ? "bg-brand-red text-white"
-                      : "bg-zinc-100 text-zinc-600",
+                    "flex items-center gap-2.5 whitespace-nowrap border-b-[3px] border-transparent px-3 py-3 font-medium lg:border-b-0 lg:border-l-[3px] lg:py-2.5",
+                    active ? "border-red text-red lg:bg-concrete lg:text-ink" : "hover:text-red",
                   )}
                 >
-                  {badge}
-                </span>
-              ) : null}
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+                  <item.icon size={18} strokeWidth={1.8} className="hidden lg:block" aria-hidden />
+                  {item.label}
+                  {badge ? <span className="text-sm tabular-nums text-steel lg:ml-auto">{badge}</span> : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
   );
 }
-
-export default DashboardNavbar;

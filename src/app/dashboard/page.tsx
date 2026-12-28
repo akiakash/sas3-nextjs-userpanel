@@ -1,140 +1,98 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Gavel,
-  Heart,
-  Loader2,
-  MessageSquare,
-  ShoppingBag,
-} from "lucide-react";
+import { EmptyState, LoadError, LoadingBlocks } from "@/components/ui/states";
+import { PageTitle } from "@/components/ui/page-title";
 import { StatCard } from "@/components/ui/stat-card";
-import { DataTable, Column } from "@/components/ui/data-table";
-import { ApiError } from "@/lib/api-client";
-import { getMyOrders, type PortalOrder } from "@/lib/portal-api";
-import { usePortalSummary } from "@/hooks/use-portal-summary";
-import { toast } from "sonner";
+import { useAuth } from "@/contexts/auth-context";
+import { OrderPhoto, OrderProgress, orderName } from "@/features/account/OrderParts";
+import { useLoad } from "@/hooks/use-load";
+import { formatDateTime, formatMoney } from "@/lib/format";
+import { listNegotiations } from "@/lib/negotiations-api";
+import { getMyOrders, getMyPayments, getPortalSummary } from "@/lib/portal-api";
 
-function formatYen(val: number | null | undefined) {
-  if (val == null) return "—";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "JPY",
-    maximumFractionDigits: 0,
-  }).format(val);
-}
+const SHOWN = 5;
+const loadOrders = async () => (await getMyOrders()).data;
+const loadPayments = async () => (await getMyPayments()).summary;
 
-function DashboardHome() {
-  const { summary } = usePortalSummary();
-  const [orders, setOrders] = useState<PortalOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function DashboardPage() {
+  const { user } = useAuth();
+  const summary = useLoad(getPortalSummary);
+  const orders = useLoad(loadOrders);
+  const payments = useLoad(loadPayments);
+  const offers = useLoad(listNegotiations);
 
-  useEffect(() => {
-    let cancelled = false;
-    void getMyOrders()
-      .then((res) => {
-        if (!cancelled) setOrders(res.data.slice(0, 8));
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          toast.error(
-            error instanceof ApiError ? error.message : "Failed to load dashboard",
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const columns: Column<PortalOrder>[] = [
-    {
-      header: "Stock ID",
-      cell: (row) => (
-        <span className="font-mono font-bold text-zinc-900 dark:text-white">
-          {row.stockNumber}
-        </span>
-      ),
-    },
-    {
-      header: "Make & Model",
-      cell: (row) => row.makeModel || "—",
-    },
-    {
-      header: "Invoice",
-      cell: (row) => formatYen(row.invoiceAmount),
-    },
-    {
-      header: "Status",
-      cell: (row) => row.logisticsStatus || (row.sold ? "Sold" : "Open"),
-    },
-  ];
+  const figure = (value: number | undefined) => (value === undefined ? "—" : value.toLocaleString("en-US"));
+  const available = payments.data ? formatMoney(payments.data.ttAvailable + payments.data.lcAvailable) : "—";
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard title="Orders" value={String(summary.orders)} icon={ShoppingBag} />
-        <StatCard title="Open bids" value={String(summary.bids)} icon={Gavel} />
-        <StatCard
-          title="Negotiations"
-          value={String(summary.negotiations)}
-          icon={MessageSquare}
-        />
-        <StatCard
-          title="Wishlist"
-          value={String(summary.wishlist)}
-          icon={Heart}
-        />
+    <>
+      <PageTitle title={`Hello, ${user?.fullName?.trim() || "welcome"}`}>
+        <Link href="/vehicles/auction" className="btn btn-red">Search auctions</Link>
+      </PageTitle>
+
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatCard title="Orders" value={figure(summary.data?.orders)} href="/dashboard/orders" />
+        <StatCard title="Open offers" value={figure(summary.data?.negotiations)} href="/dashboard/negotiations" />
+        <StatCard title="Money you can use" value={available} href="/dashboard/payments" />
+        <StatCard title="Saved lots" value={figure(summary.data?.wishlist)} href="/dashboard/wishlist" />
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <Link
-          href="/vehicles/auction"
-          className="inline-flex items-center gap-2 rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-bold text-white"
-        >
-          Live Auction <ArrowRight className="h-4 w-4" />
-        </Link>
-        <Link
-          href="/dashboard/portfolio"
-          className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-4 py-2 text-sm font-bold dark:border-zinc-700"
-        >
-          HP Stock Portfolio
-        </Link>
-        <Link
-          href="/dashboard/negotiations"
-          className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-4 py-2 text-sm font-bold dark:border-zinc-700"
-        >
-          Negotiations
-        </Link>
-      </div>
+      <div className="mt-10 grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <section>
+          <div className="mb-4 flex items-baseline justify-between gap-4">
+            <h2 className="text-xl font-semibold">Where your cars are</h2>
+            <Link href="/dashboard/orders" className="link">All orders</Link>
+          </div>
+          {orders.error ? <LoadError what="Your orders" message={orders.error} onRetry={orders.reload} /> : null}
+          {orders.loading ? <LoadingBlocks count={3} wrapper="grid gap-3" className="h-24" /> : null}
+          {orders.data?.length === 0 ? (
+            <EmptyState title="No cars yet" text="When you buy a car, you can follow it here from Japan to your country.">
+              <Link href="/vehicles/auction" className="btn btn-line">Search auctions</Link>
+              <Link href="/vehicles/stock" className="btn btn-line">See cars in stock</Link>
+            </EmptyState>
+          ) : null}
+          {orders.data?.length ? (
+            <ul className="panel divide-y">
+              {orders.data.slice(0, SHOWN).map((order) => (
+                <li key={order.id} className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-4 md:grid-cols-[104px_minmax(0,1fr)_240px]">
+                  <OrderPhoto order={order} className="aspect-[4/3] w-full" />
+                  <div className="min-w-0">
+                    <p className="font-semibold leading-snug">{orderName(order)}</p>
+                    <p className="mt-0.5 break-words text-sm text-steel">Order {order.stockNumber}{order.chassisNumber ? `, ${order.chassisNumber}` : ""}</p>
+                  </div>
+                  <OrderProgress status={order.logisticsStatus} className="col-span-2 md:col-span-1" />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-black uppercase tracking-wide text-zinc-500">
-            Recent purchased vehicles
-          </h2>
-          <Link
-            href="/dashboard/orders"
-            className="text-xs font-bold text-[var(--brand)]"
-          >
-            View all
-          </Link>
-        </div>
-        {loading ? (
-          <p className="flex items-center gap-2 text-sm text-zinc-500">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
-          </p>
-        ) : (
-          <DataTable columns={columns} data={orders} />
-        )}
-      </section>
-    </div>
+        <section>
+          <div className="mb-4 flex items-baseline justify-between gap-4">
+            <h2 className="text-xl font-semibold">Latest offers</h2>
+            <Link href="/dashboard/negotiations" className="link">All offers</Link>
+          </div>
+          {offers.error ? <LoadError what="Your offers" message={offers.error} onRetry={offers.reload} /> : null}
+          {offers.loading ? <LoadingBlocks count={3} wrapper="grid gap-3" className="h-20" /> : null}
+          {offers.data?.length === 0 ? <p className="text-steel">You have not sent an offer yet.</p> : null}
+          {offers.data?.length ? (
+            <ul className="panel divide-y">
+              {offers.data.slice(0, SHOWN).map((offer) => (
+                <li key={offer.id}>
+                  <Link href={`/dashboard/negotiations?thread=${offer.id}`} className="block p-4 hover:bg-concrete">
+                    <span className="block font-semibold leading-snug">{offer.vehicleTitle}</span>
+                    <span className="mt-1 flex justify-between gap-3 text-sm text-steel">
+                      <span className="tabular-nums">{formatMoney(offer.offerAmount, offer.currency)}</span>
+                      <span>{formatDateTime(offer.lastMessageAt)}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      </div>
+    </>
   );
 }
-
-export default DashboardHome;

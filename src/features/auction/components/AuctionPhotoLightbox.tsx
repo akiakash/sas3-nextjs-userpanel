@@ -1,125 +1,59 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 'use client';
 
-import React, { useCallback, useEffect } from 'react';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { cn } from '@/lib/utils';
 
-export function AuctionPhotoLightbox({
-  images,
-  index,
-  title,
-  onClose,
-  onIndexChange,
-}: {
+/** Full-screen photo viewer. Arrow keys change the photo, Esc closes. */
+export function AuctionPhotoLightbox({ images, index, title, onClose, onIndexChange }: {
   images: string[];
   index: number;
-  title?: string;
+  title: string;
   onClose: () => void;
   onIndexChange: (index: number) => void;
 }) {
-  const hasPrev = index > 0;
-  const hasNext = index < images.length - 1;
-
-  const goPrev = useCallback(() => {
-    if (hasPrev) onIndexChange(index - 1);
-  }, [hasPrev, index, onIndexChange]);
-
-  const goNext = useCallback(() => {
-    if (hasNext) onIndexChange(index + 1);
-  }, [hasNext, index, onIndexChange]);
-
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowLeft') goPrev();
-      if (e.key === 'ArrowRight') goNext();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft' && index > 0) onIndexChange(index - 1);
+      if (event.key === 'ArrowRight' && index < images.length - 1) onIndexChange(index + 1);
     };
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-  }, [onClose, goPrev, goNext]);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [images.length, index, onIndexChange]);
 
-  if (images.length === 0) return null;
+  const arrow = 'absolute top-1/2 z-10 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-sm bg-white text-ink hover:bg-concrete';
 
   return (
-    <div
-      className="auction-photo-lightbox"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title ?? 'Vehicle photos'}
-      onClick={onClose}
-    >
-      <div className="auction-photo-lightbox-inner" onClick={e => e.stopPropagation()}>
-        <div className="auction-photo-lightbox-toolbar">
-          <div className="auction-photo-lightbox-meta glass-chip">
-            {title && <p className="auction-photo-lightbox-title">{title}</p>}
-            <p className="auction-photo-lightbox-counter">
-              {index + 1} / {images.length}
-            </p>
+    <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/95" />
+        <DialogPrimitive.Content aria-describedby={undefined} className="fixed inset-0 z-50 flex flex-col gap-3 p-3 text-white outline-none sm:p-5">
+          <div className="flex items-center justify-between gap-4">
+            <DialogPrimitive.Title className="min-w-0 truncate font-semibold">{title}</DialogPrimitive.Title>
+            <div className="flex shrink-0 items-center gap-4">
+              <span className="tabular-nums">{index + 1} / {images.length}</span>
+              <DialogPrimitive.Close className="grid h-11 w-11 place-items-center rounded-sm bg-white text-ink hover:bg-concrete" aria-label="Close photos"><X size={20} aria-hidden /></DialogPrimitive.Close>
+            </div>
           </div>
-          <button
-            type="button"
-            className="auction-photo-lightbox-close glass-chip"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="auction-photo-lightbox-stage">
-          {hasPrev && (
-            <button
-              type="button"
-              className="auction-photo-lightbox-nav glass-chip prev"
-              onClick={goPrev}
-              aria-label="Previous photo"
-            >
-              <ChevronLeft size={26} />
-            </button>
-          )}
-
-          <img
-            src={images[index]}
-            alt={title ? `${title} — photo ${index + 1}` : `Photo ${index + 1}`}
-            className="auction-photo-lightbox-image"
-          />
-
-          {hasNext && (
-            <button
-              type="button"
-              className="auction-photo-lightbox-nav glass-chip next"
-              onClick={goNext}
-              aria-label="Next photo"
-            >
-              <ChevronRight size={26} />
-            </button>
-          )}
-        </div>
-
-        {images.length > 1 && (
-          <div className="auction-photo-lightbox-thumbs glass-chip">
-            {images.map((url, i) => (
-              <button
-                key={`${url}-${i}`}
-                type="button"
-                className={`auction-photo-lightbox-thumb${i === index ? ' active' : ''}`}
-                onClick={() => onIndexChange(i)}
-                aria-label={`View photo ${i + 1}`}
-              >
-                <img src={url} alt="" />
-              </button>
-            ))}
+          <div className="relative min-h-0 flex-1" onClick={onClose}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={images[index]} alt={`${title}, photo ${index + 1}`} className="mx-auto h-full max-w-full object-contain" onClick={(event) => event.stopPropagation()} />
+            {index > 0 ? <button type="button" aria-label="Previous photo" className={cn(arrow, 'left-0')} onClick={(event) => { event.stopPropagation(); onIndexChange(index - 1); }}><ChevronLeft aria-hidden /></button> : null}
+            {index < images.length - 1 ? <button type="button" aria-label="Next photo" className={cn(arrow, 'right-0')} onClick={(event) => { event.stopPropagation(); onIndexChange(index + 1); }}><ChevronRight aria-hidden /></button> : null}
           </div>
-        )}
-      </div>
-    </div>
+          {images.length > 1 ? (
+            <div className="flex shrink-0 gap-2 overflow-x-auto p-1 thin-scroll sm:mx-auto">
+              {images.map((url, position) => (
+                <button key={`${url}-${position}`} type="button" aria-label={`Show photo ${position + 1}`} onClick={() => onIndexChange(position)} className={cn('h-14 w-20 shrink-0 overflow-hidden rounded-sm opacity-60 hover:opacity-100', position === index && 'opacity-100 outline-2 outline-white')}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

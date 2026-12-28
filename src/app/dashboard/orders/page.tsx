@@ -1,160 +1,79 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { Loader2, Search } from "lucide-react";
-import { DataTable, Column } from "@/components/ui/data-table";
-import { ApiError } from "@/lib/api-client";
+import { useCallback, useState, type FormEvent } from "react";
+import { Search } from "lucide-react";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { EmptyState, LoadError, LoadingBlocks } from "@/components/ui/states";
+import { PageTitle } from "@/components/ui/page-title";
+import { OrderPhoto, OrderProgress, orderName } from "@/features/account/OrderParts";
+import { useLoad } from "@/hooks/use-load";
+import { formatDate, formatMoney } from "@/lib/format";
 import { getMyOrders, type PortalOrder } from "@/lib/portal-api";
-import { toast } from "sonner";
 
-function formatYen(val: number | null | undefined) {
-  if (val == null) return "—";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "JPY",
-    maximumFractionDigits: 0,
-  }).format(val);
-}
+/** The most orders the server sends at once. */
+const SERVER_LIMIT = 50;
 
-function OrdersLedger() {
-  const [orders, setOrders] = useState<PortalOrder[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [applied, setApplied] = useState("");
+const COLUMNS: Column<PortalOrder>[] = [
+  {
+    header: "Car",
+    cell: (order) => (
+      <div className="flex min-w-0 items-center gap-4 md:min-w-[250px]">
+        <OrderPhoto order={order} className="h-[60px] w-20" />
+        <div className="min-w-0">
+          <p className="font-semibold leading-snug">{orderName(order)}</p>
+          <p className="mt-0.5 text-sm text-steel">Order {order.stockNumber}</p>
+          {order.chassisNumber ? <p className="break-all text-sm text-steel">{order.chassisNumber}</p> : null}
+        </div>
+      </div>
+    ),
+  },
+  { header: "Where it is", cell: (order) => <OrderProgress status={order.logisticsStatus} className="w-full md:min-w-[210px]" /> },
+  { header: "Invoice date", phoneLabel: "Invoice date", cell: (order) => <span className="whitespace-nowrap">{formatDate(order.invoiceDate)}</span> },
+  { header: "Terms", phoneLabel: "Terms", cell: (order) => order.payTerms || "—" },
+  { header: "Sale price", phoneLabel: "Sale price", numeric: true, cell: (order) => formatMoney(order.salePrice) },
+  { header: "Invoice", phoneLabel: "Invoice", numeric: true, cell: (order) => <strong className="font-semibold">{formatMoney(order.invoiceAmount, order.currency)}</strong> },
+];
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    void getMyOrders(applied || undefined)
-      .then((res) => {
-        if (!cancelled) setOrders(res.data);
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          toast.error(
-            error instanceof ApiError ? error.message : "Failed to load orders",
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [applied]);
+export default function OrdersPage() {
+  const [typed, setTyped] = useState("");
+  const [query, setQuery] = useState("");
+  const load = useCallback(async () => (await getMyOrders(query || undefined)).data, [query]);
+  const orders = useLoad(load);
 
-  const filtered = useMemo(() => {
-    if (!searchTerm.trim()) return orders;
-    const q = searchTerm.toLowerCase();
-    return orders.filter(
-      (order) =>
-        order.stockNumber.toLowerCase().includes(q) ||
-        order.makeModel.toLowerCase().includes(q) ||
-        (order.chassisNumber ?? "").toLowerCase().includes(q),
-    );
-  }, [orders, searchTerm]);
+  function search(event: FormEvent) {
+    event.preventDefault();
+    setQuery(typed.trim());
+  }
 
-  const columns: Column<PortalOrder>[] = [
-    {
-      header: "No",
-      cell: (_, idx) => (
-        <span className="font-bold text-zinc-400">{idx + 1}</span>
-      ),
-      className: "w-12",
-    },
-    {
-      header: "Stock ID",
-      cell: (row) => (
-        <span className="font-mono font-black text-[var(--brand)]">
-          {row.stockNumber}
-        </span>
-      ),
-    },
-    {
-      header: "Make & Model",
-      cell: (row) => (
-        <span className="font-bold text-zinc-900 dark:text-zinc-100">
-          {row.makeModel || "—"}
-        </span>
-      ),
-    },
-    {
-      header: "Chassis",
-      cell: (row) => (
-        <span className="font-mono text-xs text-zinc-500">
-          {row.chassisNumber || "—"}
-        </span>
-      ),
-    },
-    {
-      header: "Invoice Date",
-      cell: (row) => row.invoiceDate || "—",
-    },
-    {
-      header: "Term",
-      cell: (row) => row.payTerms || "—",
-    },
-    {
-      header: "Invoice",
-      cell: (row) => formatYen(row.invoiceAmount),
-    },
-    {
-      header: "Sale price",
-      cell: (row) => formatYen(row.salePrice),
-    },
-    {
-      header: "Status",
-      cell: (row) => (
-        <span className="inline-flex rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-          {row.logisticsStatus || (row.sold ? "Sold" : "Open")}
-        </span>
-      ),
-    },
-  ];
+  function clear() {
+    setTyped("");
+    setQuery("");
+  }
 
   return (
-    <div className="space-y-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Filter this page…"
-            className="h-10 w-full rounded-lg border border-zinc-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-[var(--brand)] dark:border-zinc-700 dark:bg-zinc-950"
-          />
-        </div>
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setApplied(searchTerm.trim());
-          }}
-        >
-          <button
-            type="submit"
-            className="h-10 rounded-lg bg-[var(--brand)] px-4 text-sm font-bold text-white"
-          >
-            Search all
-          </button>
-        </form>
-      </div>
-
-      {loading ? (
-        <p className="flex items-center gap-2 text-sm text-zinc-500">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading your orders…
-        </p>
-      ) : (
-        <DataTable columns={columns} data={filtered} />
-      )}
-      {!loading && filtered.length === 0 ? (
-        <p className="text-sm text-zinc-500">
-          No purchased vehicles linked to your account yet.
-        </p>
+    <>
+      <PageTitle title="Orders" text="Every car you bought, and where it is now." />
+      <form onSubmit={search} className="mb-5 flex max-w-xl gap-2">
+        <label className="relative min-w-0 flex-1">
+          <span className="sr-only">Search your orders</span>
+          <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-steel" aria-hidden />
+          <input type="search" className="control pl-10" value={typed} placeholder="Order number, make, model or chassis" onChange={(event) => { setTyped(event.target.value); if (!event.target.value) setQuery(""); }} />
+        </label>
+        <button type="submit" className="btn btn-line">Search</button>
+      </form>
+      {orders.error ? <LoadError what="Your orders" message={orders.error} onRetry={orders.reload} /> : null}
+      {orders.loading ? <LoadingBlocks count={5} wrapper="grid gap-2" className="h-[84px]" /> : null}
+      {!orders.loading && orders.data?.length === 0 ? (
+        query ? (
+          <EmptyState title="No orders match" text={`Nothing found for “${query}”.`}><button type="button" className="btn btn-line" onClick={clear}>Show all orders</button></EmptyState>
+        ) : <EmptyState title="No orders yet" text="Cars you buy at auction or from our stock appear here." />
       ) : null}
-    </div>
+      {!orders.loading && orders.data?.length ? (
+        <>
+          <DataTable label="Your orders" columns={COLUMNS} rows={orders.data} rowKey={(order) => order.id} />
+          {orders.data.length >= SERVER_LIMIT ? <p className="mt-3 text-sm text-steel">These are your latest {SERVER_LIMIT} orders. Search to find an older one.</p> : null}
+        </>
+      ) : null}
+    </>
   );
 }
-
-export default OrdersLedger;

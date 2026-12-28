@@ -1,185 +1,75 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
-import { ArrowLeft, CheckCircle2, MessageSquare, Send } from "lucide-react";
-import TopBar from "@/components/home/TopBar";
-import Header from "@/components/home/Header";
+import { SiteShell } from "@/components/layout/site-nav";
+import { OFFICE_HOURS, OFFICE_PHONE, OFFICE_PHONE_HREF, PHONE, PHONE_HREF, whatsappUrl } from "@/lib/contact";
 
-const WHATSAPP_NUMBER = "818037237007";
-
-const INTEREST_OPTIONS = [
-  "Live auction",
-  "HP stock",
-  "Other",
-] as const;
+const TOPICS = ["A car at auction", "A car in stock", "A car you should find for me", "Something else"];
+const EMPTY = { name: "", email: "", phone: "", topic: TOPICS[0], message: "" };
 
 export default function InquiryPage() {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [interest, setInterest] =
-    useState<(typeof INTEREST_OPTIONS)[number]>("Live auction");
-  const [message, setMessage] = useState("");
-  const [sent, setSent] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const [openedUrl, setOpenedUrl] = useState("");
+  const set = (key: keyof typeof EMPTY) => (event: { target: { value: string } }) =>
+    setForm((current) => ({ ...current, [key]: event.target.value }));
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const body = [
-      `SAS3 Inquiry`,
-      `Name: ${name.trim()}`,
-      `Email: ${email.trim()}`,
-      `Phone: ${phone.trim() || "—"}`,
-      `Interest: ${interest}`,
-      ``,
-      message.trim(),
-    ].join("\n");
-
-    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(body)}`;
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const url = whatsappUrl([
+      `Name: ${form.name.trim()}`,
+      `Email: ${form.email.trim()}`,
+      ...(form.phone.trim() ? [`Phone: ${form.phone.trim()}`] : []),
+      `About: ${form.topic}`,
+      "",
+      form.message.trim(),
+    ].join("\n"));
     window.open(url, "_blank", "noopener,noreferrer");
-    setSent(true);
-  };
+    setOpenedUrl(url);
+  }
 
   return (
-    <main className="min-h-screen bg-white text-zinc-900">
-      <TopBar />
-      <Header />
-
-      <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-600 transition hover:text-red-600"
-        >
-          <ArrowLeft size={16} /> Back to home
-        </Link>
-
-        <div className="mt-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-red-700">
-            <MessageSquare size={13} />
-            Contact SAS3
-          </div>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-zinc-900">
-            Send an inquiry
-          </h1>
-          <p className="mt-2 text-sm text-zinc-500">
-            Tell us what you need — live auction bidding, HP stock, or custom
-            sourcing. We&apos;ll open WhatsApp with your message so our Tokyo
-            desk can reply quickly.
+    <SiteShell>
+      <div className="shell grid gap-12 py-12 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-20 lg:py-16">
+        <div>
+          <h1 className="display text-4xl lg:text-5xl">Ask us anything</h1>
+          <p className="mt-4 max-w-[60ch] text-lg text-steel">
+            Tell us the car, your budget and your port. Your message opens in WhatsApp, ready to send to our Tokyo team.
           </p>
-
-          {sent ? (
-            <div className="mt-8 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-6 text-center">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-              <p className="mt-3 text-base font-bold text-emerald-900">
-                WhatsApp opened with your inquiry
-              </p>
-              <p className="mt-1 text-sm text-emerald-800/80">
-                If the chat didn&apos;t open,{" "}
-                <a
-                  href={`https://wa.me/${WHATSAPP_NUMBER}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold underline"
-                >
-                  tap here to message us
-                </a>
-                .
-              </p>
-              <button
-                type="button"
-                onClick={() => setSent(false)}
-                className="mt-4 text-sm font-semibold text-emerald-900 underline-offset-2 hover:underline"
-              >
-                Send another inquiry
-              </button>
+          {openedUrl ? (
+            <div className="panel mt-8 p-6" role="status">
+              <h2 className="text-lg font-semibold">Your message is ready in WhatsApp</h2>
+              <p className="mt-1 text-steel">Press send there so that we get it.</p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <a href={openedUrl} target="_blank" rel="noreferrer" className="btn btn-red">Open WhatsApp again</a>
+                <button type="button" className="btn btn-line" onClick={() => setOpenedUrl("")}>Change my message</button>
+              </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-              <Field label="Full name" required>
-                <input
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium outline-none ring-red-500/30 focus:bg-white focus:ring-2"
-                  placeholder="Your name"
-                />
-              </Field>
-              <Field label="Email" required>
-                <input
-                  required
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium outline-none ring-red-500/30 focus:bg-white focus:ring-2"
-                  placeholder="you@company.com"
-                />
-              </Field>
-              <Field label="Phone / WhatsApp">
-                <input
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium outline-none ring-red-500/30 focus:bg-white focus:ring-2"
-                  placeholder="+1 …"
-                />
-              </Field>
-              <Field label="I am interested in" required>
-                <select
-                  value={interest}
-                  onChange={(e) =>
-                    setInterest(
-                      e.target.value as (typeof INTEREST_OPTIONS)[number],
-                    )
-                  }
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium outline-none ring-red-500/30 focus:bg-white focus:ring-2"
-                >
-                  {INTEREST_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Message" required>
-                <textarea
-                  required
-                  rows={5}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  className="w-full resize-y rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium outline-none ring-red-500/30 focus:bg-white focus:ring-2"
-                  placeholder="Lot numbers, budget, destination port, timeline…"
-                />
-              </Field>
-              <button
-                type="submit"
-                className="red-gradient-btn inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-xs font-extrabold tracking-wider"
-              >
-                <Send size={15} />
-                Send via WhatsApp
-              </button>
+            <form onSubmit={submit} className="mt-8 grid max-w-[720px] gap-5 sm:grid-cols-2">
+              <label className="field">Full name<input className="control" required autoComplete="name" value={form.name} onChange={set("name")} /></label>
+              <label className="field">Email<input className="control" type="email" required autoComplete="email" value={form.email} onChange={set("email")} /></label>
+              <label className="field">Phone (optional)<input className="control" type="tel" autoComplete="tel" value={form.phone} onChange={set("phone")} /></label>
+              <label className="field">
+                What is it about?
+                <select className="control" value={form.topic} onChange={set("topic")}>{TOPICS.map((topic) => <option key={topic}>{topic}</option>)}</select>
+              </label>
+              <label className="field sm:col-span-2">
+                Your message
+                <textarea className="control" rows={6} required value={form.message} onChange={set("message")} placeholder="Lot numbers, budget, port, and when you need the car" />
+              </label>
+              <button type="submit" className="btn btn-red sm:col-span-2 sm:justify-self-start">Continue in WhatsApp</button>
             </form>
           )}
         </div>
+        <aside className="self-start border-t-[3px] border-red pt-5">
+          <h2 className="text-lg font-semibold">SAS3 Trading, Tokyo</h2>
+          <dl className="mt-4 grid gap-4">
+            <div><dt className="text-steel">Mobile and WhatsApp</dt><dd className="text-lg font-semibold"><a href={PHONE_HREF} className="hover:text-red">{PHONE}</a></dd></div>
+            <div><dt className="text-steel">Office</dt><dd className="text-lg font-semibold"><a href={OFFICE_PHONE_HREF} className="hover:text-red">{OFFICE_PHONE}</a></dd></div>
+            <div><dt className="text-steel">Open</dt><dd>{OFFICE_HOURS}</dd></div>
+          </dl>
+        </aside>
       </div>
-    </main>
-  );
-}
-
-function Field({
-  label,
-  required,
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-zinc-500">
-        {label}
-        {required ? <span className="text-red-600"> *</span> : null}
-      </span>
-      {children}
-    </label>
+    </SiteShell>
   );
 }
