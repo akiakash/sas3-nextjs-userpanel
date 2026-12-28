@@ -1,240 +1,114 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  User,
-  UserPlus,
-  MessageSquare,
-  Headset,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  X,
-} from "lucide-react";
+import { usePathname } from "next/navigation";
+import { LogOut, Menu, MessageCircle, User, X } from "lucide-react";
 import { Sas3Logo } from "@/components/layout/sas3-logo";
 import { useAuth } from "@/contexts/auth-context";
+import { PHONE, whatsappUrl } from "@/lib/contact";
 import { cn } from "@/lib/utils";
 
-const navItems = [
-  { label: "Live Auctions", href: "/vehicles/auction", badge: "LIVE" },
-  { label: "Featured Inventory", href: "/#featured", badge: "" },
-  { label: "How to Buy", href: "/#process", badge: "" },
-  { label: "Send Inquiry", href: "/inquiry", badge: "" },
+const LINKS = [
+  { label: "Auctions", href: "/vehicles/auction" },
+  { label: "Cars in stock", href: "/vehicles/stock" },
+  { label: "How to buy", href: "/#how-to-buy" },
+  { label: "Contact", href: "/inquiry" },
 ];
 
-type HeaderProps = {
-  activeAuth?: "login" | "register";
-  onOpenChatModal?: () => void;
-};
-
-export default function Header({
-  activeAuth,
-  onOpenChatModal,
-}: HeaderProps) {
+/** The menu at the top of every page, public and signed in. */
+export default function Header() {
   const { user, isAuthenticated, isLoading, logout } = useAuth();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const firstName = user?.fullName?.split(" ")[0]?.trim();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const firstName = user?.fullName?.trim().split(/\s+/)[0];
 
   useEffect(() => {
-    if (!mobileOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileOpen(false);
-    };
+    if (!open) return undefined;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [mobileOpen]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
-  function handleNavClick(_href: string, _e: MouseEvent) {
-    setMobileOpen(false);
-  }
+  const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-100 bg-white/90 backdrop-blur-xl">
-      <div className="mx-auto grid h-[5.25rem] max-w-[1440px] grid-cols-[auto_1fr_auto] items-center gap-3 px-4 sm:h-[6rem] sm:gap-5 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <Sas3Logo
-            height={112}
-            priority
-            className="h-16 sm:h-[4.5rem] lg:h-20"
-            linkTo="/"
-          />
-        </div>
+    <header className="sticky top-0 z-40 border-b bg-white">
+      <div className="shell flex h-[76px] items-center gap-3 lg:gap-8">
+        <Sas3Logo height={56} linkTo="/" priority />
 
-        <nav
-          className="hidden items-center justify-center gap-1 xl:flex"
-          aria-label="Primary"
-        >
-          {navItems.map((item) => {
-            const isRoute = item.href.startsWith("/");
-            const className =
-              "group inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium tracking-wide text-zinc-700 transition-colors hover:bg-red-50 hover:text-red-700";
-            const content = (
-              <>
-                {item.label}
-                {item.badge ? (
-                  <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white">
-                    {item.badge}
-                  </span>
-                ) : null}
-              </>
-            );
-
-            if (isRoute) {
-              return (
-                <Link key={item.label} href={item.href} className={className}>
-                  {content}
-                </Link>
-              );
-            }
-
-            return (
-              <a
-                key={item.label}
-                href={item.href}
-                onClick={(e) => handleNavClick(item.href, e)}
-                className={className}
-              >
-                {content}
-              </a>
-            );
-          })}
+        <nav className="hidden h-full items-stretch gap-7 lg:flex" aria-label="Main">
+          {LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={isCurrent(link.href) ? "page" : undefined}
+              className={cn(
+                "flex items-center border-b-[3px] border-t-[3px] border-transparent font-medium hover:text-red",
+                isCurrent(link.href) && "border-b-red",
+              )}
+            >
+              {link.label}
+            </Link>
+          ))}
         </nav>
 
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-          <Link
-            href="/inquiry"
-            className="hidden items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 transition hover:bg-red-100 lg:inline-flex"
+        <div className="ml-auto flex items-center gap-2">
+          <a
+            href={whatsappUrl()}
+            target="_blank"
+            rel="noreferrer"
+            className="mr-3 hidden items-center gap-2 font-medium hover:text-red xl:flex"
           >
-            <MessageSquare size={14} strokeWidth={2.25} />
-            Send Inquiry
-          </Link>
-
-          <button
-            type="button"
-            onClick={onOpenChatModal}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[12px] font-semibold text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50 sm:px-3"
-            aria-label="Ask Advisor"
-          >
-            <Headset size={14} className="text-red-600" strokeWidth={2.25} />
-            <span className="hidden md:inline">Ask Advisor</span>
-          </button>
-
-          {!isLoading && isAuthenticated ? (
+            <MessageCircle size={17} aria-hidden /> WhatsApp {PHONE}
+          </a>
+          {isLoading ? <span className="h-10 w-28" /> : isAuthenticated ? (
             <>
-              <Link
-                href="/dashboard"
-                className="inline-flex max-w-[9.5rem] items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[12px] font-semibold capitalize text-zinc-800 transition hover:border-zinc-300 hover:bg-zinc-50 sm:px-3"
-              >
-                <LayoutDashboard size={14} strokeWidth={2.25} />
-                <span className="truncate">{firstName || "Account"}</span>
+              <Link href="/dashboard" className="btn btn-line btn-sm max-w-44">
+                <User size={16} aria-hidden /> <span className="truncate">{firstName || "My account"}</span>
               </Link>
-              <button
-                type="button"
-                onClick={logout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[12px] font-semibold text-zinc-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:px-3"
-                aria-label="Log out"
-              >
-                <LogOut size={14} strokeWidth={2.25} />
-                <span className="hidden sm:inline">Log out</span>
+              <button type="button" onClick={logout} className="btn btn-line btn-sm hidden px-3 sm:inline-flex" aria-label="Log out" title="Log out">
+                <LogOut size={16} aria-hidden />
               </button>
             </>
           ) : (
             <>
-              <Link
-                href="/login"
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[12px] font-semibold text-zinc-800 transition hover:border-zinc-300 hover:bg-zinc-50 sm:px-3",
-                  activeAuth === "login" &&
-                  "border-red-600 bg-red-50 text-red-700",
-                )}
-              >
-                <User size={14} strokeWidth={2.25} />
-                <span className="hidden min-[420px]:inline">Log in</span>
-              </Link>
-              <Link
-                href="/register"
-                className="red-gradient-btn inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[12px] font-semibold"
-              >
-                <UserPlus size={14} strokeWidth={2.25} />
-                <span className="hidden min-[420px]:inline">Register</span>
-              </Link>
+              <Link href="/login" className="btn btn-line btn-sm">Log in</Link>
+              <Link href="/register" className="btn btn-red btn-sm hidden sm:inline-flex">Open account</Link>
             </>
           )}
-
           <button
             type="button"
-            className="inline-flex items-center justify-center rounded-lg border border-zinc-200 p-2 text-zinc-700 transition hover:bg-zinc-50 xl:hidden"
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-nav"
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            onClick={() => setMobileOpen((v) => !v)}
+            className="btn btn-line btn-sm px-2.5 lg:hidden"
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen((value) => !value)}
           >
-            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+            {open ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
           </button>
         </div>
       </div>
 
-      {/* Mobile / tablet nav panel */}
-      {mobileOpen && (
-        <div
-          id="mobile-nav"
-          className="border-t border-zinc-100 bg-white xl:hidden"
-        >
-          <nav className="mx-auto flex max-w-[1440px] flex-col gap-1 px-4 py-3 sm:px-6" aria-label="Mobile">
-            {navItems.map((item) => {
-              const isRoute = item.href.startsWith("/");
-              const className =
-                "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-red-50 hover:text-red-700";
-              const badge = item.badge ? (
-                <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                  {item.badge}
-                </span>
-              ) : null;
-
-              if (isRoute) {
-                return (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    className={className}
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    {item.label}
-                    {badge}
-                  </Link>
-                );
-              }
-
-              return (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  className={className}
-                  onClick={(e) => handleNavClick(item.href, e)}
-                >
-                  {item.label}
-                  {badge}
-                </a>
-              );
-            })}
-
-            <Link
-              href="/inquiry"
-              onClick={() => setMobileOpen(false)}
-              className="mt-1 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 lg:hidden"
-            >
-              <MessageSquare size={16} />
-              Send Inquiry
-            </Link>
-          </nav>
-        </div>
-      )}
+      {open ? (
+        <nav id="mobile-menu" aria-label="Main" className="absolute inset-x-0 border-b border-t bg-white shadow-lg lg:hidden">
+          <ul className="shell grid py-2">
+            {LINKS.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className="block py-3 text-base font-medium" onClick={() => setOpen(false)}>{link.label}</Link>
+              </li>
+            ))}
+            <li className="border-t">
+              <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="block py-3 text-base font-medium">WhatsApp {PHONE}</a>
+            </li>
+            {isAuthenticated ? (
+              <li><button type="button" onClick={logout} className="block w-full py-3 text-left text-base font-medium">Log out</button></li>
+            ) : (
+              <li className="pb-2 sm:hidden"><Link href="/register" className="btn btn-red w-full" onClick={() => setOpen(false)}>Open account</Link></li>
+            )}
+          </ul>
+        </nav>
+      ) : null}
     </header>
   );
 }

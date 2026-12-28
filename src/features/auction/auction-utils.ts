@@ -45,13 +45,6 @@ export function formatAuctionDateLabel(iso: string): string {
   return `${mm}/${dd} ${WEEKDAYS[d.getUTCDay()]}`;
 }
 
-export function formatResultsDateLabel(iso: string): string {
-  const d = new Date(`${iso}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${d.getDate()}-${months[d.getMonth()]}`;
-}
-
 /** Aleado auction prices are in 1,000-yen units (e.g. 1480 → ¥1,480,000). */
 export function formatAuctionPrice(
   value?: string | number | null,
@@ -137,17 +130,34 @@ export function sortAuctionRates(rates: string[]): string[] {
   });
 }
 
-export function equipmentLetters(equipmentEn?: string | null): string[] {
-  if (!equipmentEn) return [];
-  const known = ['AB', 'ABS', 'AC', 'PS', 'PW', 'SR', 'RW', 'PM', 'ST'];
-  const upper = equipmentEn.toUpperCase();
-  return known.filter(k => upper.includes(k)).slice(0, 4);
+/** The auction feed gives mileage in thousands of km: 124 is 124,000 km. Zero means it is not given. */
+export const LOT_MILEAGE_UNIT = 1000;
+
+export function formatLotMileage(value?: string | number | null): string {
+  const n = Number(String(value ?? '').replace(/,/g, ''));
+  return Number.isFinite(n) && n > 0 ? `${(n * LOT_MILEAGE_UNIT).toLocaleString('en-US')} km` : '—';
 }
 
-export function mockTimeLeft(seed: string): string {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i += 1) hash = (hash + seed.charCodeAt(i)) % 100;
-  const hrs = (hash % 8) + 1;
-  const mins = hash % 59;
-  return `Left: ${hrs} hr ${mins} min`;
+/** Past prices of the same model arrive as "61,79,97": lowest, average and highest, in 1,000 yen. */
+export function formatPastPrices(value?: string | null): { average: string; range: string } | null {
+  const [low, average, high] = (value ?? '').split(',').map(lotYen);
+  if (!low || !average || !high) return null;
+  const yen = (amount: number) => `¥${amount.toLocaleString('en-US')}`;
+  return { average: yen(average), range: `${yen(low)} to ${yen(high)}` };
+}
+
+export function lotTitle(lot: {
+  modelYearEn?: string;
+  company?: string;
+  modelNameEn?: string;
+  bid?: string;
+}): string {
+  const make = lot.company ? formatMakeLabel(lot.company) : '';
+  return [lot.modelYearEn?.trim(), make, lot.modelNameEn].filter(Boolean).join(' ') || `Lot ${lot.bid ?? ''}`.trim();
+}
+
+/** A price from the auction feed in whole yen, or null when there is none. */
+export function lotYen(value?: string | number | null): number | null {
+  const n = Number(String(value ?? '').replace(/,/g, ''));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) : null;
 }

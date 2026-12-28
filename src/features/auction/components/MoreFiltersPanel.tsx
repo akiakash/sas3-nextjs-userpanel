@@ -1,227 +1,130 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 'use client';
 
-import React, { useMemo } from 'react';
 import type { AuctionFilters } from '@/lib/auction-api';
+import { formatDay } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import {
   MILEAGE_BUCKETS,
+  formatMakeLabel,
   sanitizeFilterTransmissions,
   sanitizeFilterYears,
   sortAuctionRates,
 } from '../auction-utils';
+import { toggleValue, type AuctionSelection, type ListKey } from '../selection';
+import { CheckList, FilterSection, RangeSelect } from './FilterGroup';
 
-export interface AuctionSelection {
-  dates: string[];
-  makes: string[];
-  models: string[];
-  auctions: string[];
-  rates: string[];
-  colors: string[];
-  grades: string[];
-  transmissions: string[];
-  results: string[];
-  lotNo: string;
-  /** Free-text chassis / model-type codes (comma or space separated). */
-  chassisText: string;
-  chassisModels: string[];
-  dateFrom: string;
-  dateTo: string;
-  yearFrom?: number;
-  yearTo?: number;
-  mileageFrom?: number;
-  mileageTo?: number;
-  displacementFrom?: number;
-  displacementTo?: number;
+const number = (value: number) => value.toLocaleString('en-US');
+
+function OneSelect({ label, value, options, onChange }: {
+  label: string;
+  value: string | undefined;
+  options: string[];
+  onChange: (values: string[]) => void;
+}) {
+  return (
+    <label className="field !text-sm">
+      {label}
+      <select className="control !h-10 !text-sm" value={value ?? ''} onChange={(event) => onChange(event.target.value ? [event.target.value] : [])}>
+        <option value="">Any</option>
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+    </label>
+  );
 }
 
-type ToggleKey =
-  | 'dates'
-  | 'makes'
-  | 'models'
-  | 'auctions'
-  | 'rates'
-  | 'colors'
-  | 'grades'
-  | 'chassisModels'
-  | 'transmissions'
-  | 'results';
-
-type RangeKey =
-  | 'yearFrom'
-  | 'yearTo'
-  | 'mileageFrom'
-  | 'mileageTo'
-  | 'displacementFrom'
-  | 'displacementTo';
-
-export function MoreFiltersPanel({
-  filters,
-  cascadeLoading,
-  selection,
-  onToggle,
-  onChange,
-}: {
+export function AuctionFilterPanel({ filters, selection, modelCounts, onChange }: {
   filters: AuctionFilters;
-  cascadeLoading: boolean;
   selection: AuctionSelection;
-  onToggle: (key: ToggleKey, value: string) => void;
+  modelCounts: Record<string, number>;
   onChange: (patch: Partial<AuctionSelection>) => void;
 }) {
-  const years = useMemo(() => sanitizeFilterYears(filters.years), [filters.years]);
-  const transmissionOptions = useMemo(
-    () => sanitizeFilterTransmissions(filters.transmissions),
-    [filters.transmissions],
-  );
-  const rateOptions = useMemo(() => sortAuctionRates(filters.rates), [filters.rates]);
-  const displacements = useMemo(
-    () => [...filters.displacements].sort((a, b) => a - b),
-    [filters.displacements],
-  );
-
-  const setRange = (key: RangeKey) => (e: React.ChangeEvent<HTMLSelectElement>) => {
-    onChange({ [key]: e.target.value ? Number(e.target.value) : undefined });
-  };
+  const make = selection.makes[0];
+  const toggle = (key: ListKey) => (value: string) => onChange({ [key]: toggleValue(selection[key], value) });
+  const grades = sortAuctionRates(filters.rates);
+  const years = sanitizeFilterYears(filters.years).map(Number);
+  const moreCount = [
+    selection.yearFrom ?? selection.yearTo,
+    selection.mileageFrom ?? selection.mileageTo,
+    selection.displacementFrom ?? selection.displacementTo,
+    selection.transmissions[0],
+    selection.colors[0],
+    selection.results[0],
+  ].filter((value) => value !== undefined).length;
 
   return (
-    <div className="auction-legacy-col auction-legacy-more">
-      <div className="auction-legacy-col-head">More Filters</div>
-      <div className="auction-legacy-col-body auction-legacy-more-body">
-        <div className="auction-legacy-more-section auction-legacy-more-dropdowns">
-          <div className="auction-legacy-dropdown-row">
-            <select
-              className="auction-legacy-select"
-              value={selection.yearFrom ?? ''}
-              onChange={setRange('yearFrom')}
-              aria-label="Year from"
-            >
-              <option value="">Year From</option>
-              {years.map(y => (
-                <option key={y} value={y}>{y}</option>
-              ))}
-            </select>
-            <select
-              className="auction-legacy-select"
-              value={selection.yearTo ?? ''}
-              onChange={setRange('yearTo')}
-              aria-label="Year to"
-            >
-              <option value="">Year To</option>
-              {years.map(y => (
-                <option key={y} value={y}>{y}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="auction-legacy-dropdown-row">
-            <select
-              className="auction-legacy-select"
-              value={selection.mileageFrom ?? ''}
-              onChange={setRange('mileageFrom')}
-              aria-label="Mileage from"
-            >
-              <option value="">Mileage From</option>
-              {MILEAGE_BUCKETS.map(m => (
-                <option key={m} value={m}>{m.toLocaleString()}</option>
-              ))}
-            </select>
-            <select
-              className="auction-legacy-select"
-              value={selection.mileageTo ?? ''}
-              onChange={setRange('mileageTo')}
-              aria-label="Mileage to"
-            >
-              <option value="">Mileage To</option>
-              {MILEAGE_BUCKETS.map(m => (
-                <option key={m} value={m}>{m.toLocaleString()}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="auction-legacy-dropdown-row">
-            <select
-              className="auction-legacy-select"
-              value={selection.transmissions[0] ?? ''}
-              onChange={e =>
-                onChange({ transmissions: e.target.value ? [e.target.value] : [] })
-              }
-              aria-label="Transmission"
-            >
-              <option value="">Transmission</option>
-              {transmissionOptions.map(t => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-            <select
-              className="auction-legacy-select"
-              value={selection.colors[0] ?? ''}
-              onChange={e => onChange({ colors: e.target.value ? [e.target.value] : [] })}
-              aria-label="Color"
-            >
-              <option value="">{cascadeLoading ? 'Loading…' : 'Colors'}</option>
-              {filters.colors.map(c => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="auction-legacy-dropdown-row">
-            <select
-              className="auction-legacy-select"
-              value={selection.displacementFrom ?? ''}
-              onChange={setRange('displacementFrom')}
-              aria-label="Displacement"
-            >
-              <option value="">Displacement</option>
-              {displacements.map(d => (
-                <option key={d} value={d}>{d.toLocaleString()} cc</option>
-              ))}
-            </select>
-            <select
-              className="auction-legacy-select"
-              value={selection.results[0] ?? ''}
-              onChange={e => onChange({ results: e.target.value ? [e.target.value] : [] })}
-              aria-label="Status"
-            >
-              <option value="">{cascadeLoading ? 'Loading…' : 'Status'}</option>
-              {filters.results.map(r => (
-                <option key={r} value={r}>{r}</option>
-              ))}
-            </select>
-          </div>
+    <>
+      <FilterSection title="Auction day" selected={selection.dates.length} open>
+        <div className="grid grid-cols-2 gap-2">
+          {filters.dates.map((date) => {
+            const active = selection.dates.includes(date);
+            return (
+              <button
+                key={date}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggle('dates')(date)}
+                className={cn('h-10 rounded-sm border border-chrome text-sm font-medium hover:border-ink', active && 'border-ink bg-ink text-white')}
+              >
+                {formatDay(date)}
+              </button>
+            );
+          })}
         </div>
-
-        <div className="auction-legacy-more-section auction-legacy-more-section-grow">
-          <div className="auction-legacy-more-label-row">
-            <p className="auction-legacy-more-label">Auction Grade</p>
-            {cascadeLoading && (
-              <span className="auction-legacy-more-hint">Loading …</span>
-            )}
+      </FilterSection>
+      <FilterSection title="Make and model" selected={selection.makes.length + selection.models.length} open>
+        <label className="field !text-sm">
+          Make
+          <select
+            className="control !h-10 !text-sm"
+            value={make ?? ''}
+            // Another make has other models, grades and so on, so those choices start again.
+            onChange={(event) => onChange({
+              makes: event.target.value ? [event.target.value] : [],
+              models: [], rates: [], colors: [], grades: [], transmissions: [], results: [], chassisModels: [],
+              yearFrom: undefined, yearTo: undefined, displacementFrom: undefined, displacementTo: undefined,
+            })}
+          >
+            <option value="">All makes</option>
+            {filters.makes.map((option) => <option key={option} value={option}>{formatMakeLabel(option)}</option>)}
+          </select>
+        </label>
+        {make ? (
+          <div className="mt-4">
+            <p className="mb-1.5 text-sm font-semibold">Model</p>
+            <CheckList key={make} name="a model" options={filters.models} selected={selection.models} onToggle={toggle('models')} counts={modelCounts} empty="No models" />
           </div>
-
-          {rateOptions.length === 0 && !cascadeLoading && (
-            <p className="auction-legacy-more-empty">No grades available</p>
-          )}
-
-          {rateOptions.length > 0 && (
-            <div className="auction-legacy-grade-grid auction-legacy-grade-grid-full">
-              {rateOptions.map(rate => (
-                <label key={rate} className="auction-legacy-grade-check">
-                  <input
-                    type="checkbox"
-                    checked={selection.rates.includes(rate)}
-                    onChange={() => onToggle('rates', rate)}
-                  />
-                  <span>{rate}</span>
-                </label>
-              ))}
-            </div>
-          )}
+        ) : null}
+      </FilterSection>
+      <FilterSection title="Auction grade" selected={selection.rates.length} open>
+        {grades.length === 0 ? <p className="text-sm text-steel">No grades for this choice</p> : (
+          <div className="flex flex-wrap gap-1.5">
+            {grades.map((grade) => {
+              const active = selection.rates.includes(grade);
+              return (
+                <button key={grade} type="button" aria-pressed={active} onClick={() => toggle('rates')(grade)} className={cn('h-9 min-w-10 rounded-sm border border-chrome px-2 text-sm font-semibold hover:border-red', active && 'border-red bg-red text-white')}>
+                  {grade}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </FilterSection>
+      <FilterSection title="Year, mileage and more" selected={moreCount}>
+        <div className="grid gap-4">
+          <RangeSelect label="Year" from={selection.yearFrom} to={selection.yearTo} options={years} format={String} onChange={({ from, to }) => onChange({ yearFrom: from, yearTo: to })} />
+          <RangeSelect label="Mileage in km" from={selection.mileageFrom} to={selection.mileageTo} options={[...MILEAGE_BUCKETS]} format={number} onChange={({ from, to }) => onChange({ mileageFrom: from, mileageTo: to })} />
+          <RangeSelect label="Engine in cc" from={selection.displacementFrom} to={selection.displacementTo} options={[...filters.displacements].sort((a, b) => a - b)} format={number} onChange={({ from, to }) => onChange({ displacementFrom: from, displacementTo: to })} />
+          <OneSelect label="Gearbox" value={selection.transmissions[0]} options={sanitizeFilterTransmissions(filters.transmissions)} onChange={(transmissions) => onChange({ transmissions })} />
+          <OneSelect label="Colour" value={selection.colors[0]} options={filters.colors} onChange={(colors) => onChange({ colors })} />
+          <OneSelect label="Result" value={selection.results[0]} options={filters.results} onChange={(results) => onChange({ results })} />
         </div>
-      </div>
-    </div>
+      </FilterSection>
+      <FilterSection title="Chassis code" selected={selection.chassisModels.length}>
+        <CheckList key={make ?? 'all'} name="a chassis code" options={make ? filters.modelTypes : []} selected={selection.chassisModels} onToggle={toggle('chassisModels')} empty={make ? 'No chassis codes for this choice' : 'Choose a make first'} />
+      </FilterSection>
+      <FilterSection title="Auction house" selected={selection.auctions.length}>
+        <CheckList name="an auction house" options={filters.auctions} selected={selection.auctions} onToggle={toggle('auctions')} empty="No auction houses" />
+      </FilterSection>
+    </>
   );
 }

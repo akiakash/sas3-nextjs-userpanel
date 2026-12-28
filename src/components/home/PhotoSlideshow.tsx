@@ -1,92 +1,54 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { CarFront, ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-type PhotoSlideshowProps = {
-  urls: string[];
-  alt: string;
-  /** Tailwind aspect class, e.g. aspect-[16/10] or aspect-[4/3] */
-  aspectClassName?: string;
-};
-
-export default function PhotoSlideshow({
-  urls,
-  alt,
-  aspectClassName = "aspect-[16/10]",
-}: PhotoSlideshowProps) {
-  const photos = urls.filter((url) => typeof url === "string" && url.trim());
-  // Prefer the 2nd photo as the card preview when available
-  const initialIndex = photos.length > 1 ? 1 : 0;
-  const [index, setIndex] = useState(initialIndex);
-
-  useEffect(() => {
-    setIndex(photos.length > 1 ? 1 : 0);
-  }, [photos.join("|")]);
+/** Card photo with buttons to look through the rest. Starts at the second photo, which is usually the car. */
+export default function PhotoSlideshow({ urls, alt, className }: { urls: string[]; alt: string; className?: string }) {
+  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
+  const [position, setPosition] = useState<number | null>(null);
+  const photos = urls.filter((url) => typeof url === "string" && url.trim() && !broken.has(url));
 
   if (photos.length === 0) {
     return (
-      <div
-        className={`flex ${aspectClassName} items-center justify-center bg-zinc-100 text-xs font-semibold text-zinc-400`}
-      >
-        No photo
+      <div className={cn("grid aspect-[4/3] place-items-center bg-concrete text-steel", className)}>
+        <span className="grid justify-items-center gap-1 text-sm"><CarFront size={28} strokeWidth={1.5} aria-hidden />No photo yet</span>
       </div>
     );
   }
 
-  const go = (delta: number, e: MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIndex((current) => (current + delta + photos.length) % photos.length);
-  };
+  const index = Math.min(position ?? (photos.length > 1 ? 1 : 0), photos.length - 1);
+  const move = (step: number) => setPosition((index + step + photos.length) % photos.length);
 
   return (
-    <div className={`relative overflow-hidden bg-zinc-100 ${aspectClassName}`}>
+    <div className={cn("group/photo relative aspect-[4/3] overflow-hidden bg-concrete", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={photos[index]}
-        alt={`${alt} ${index + 1}`}
-        className="h-full w-full object-cover"
+        alt={alt}
         loading="lazy"
+        className="h-full w-full object-cover"
+        onError={() => setBroken((current) => new Set(current).add(photos[index]))}
       />
-
       {photos.length > 1 ? (
         <>
-          <button
-            type="button"
-            aria-label="Previous photo"
-            onClick={(e) => go(-1, e)}
-            className="absolute left-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition hover:bg-black/70"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <button
-            type="button"
-            aria-label="Next photo"
-            onClick={(e) => go(1, e)}
-            className="absolute right-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition hover:bg-black/70"
-          >
-            <ChevronRight size={16} />
-          </button>
-          <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/45 px-2 py-1 backdrop-blur-sm">
-            {photos.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                aria-label={`Photo ${i + 1}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setIndex(i);
-                }}
-                className={`h-1.5 rounded-full transition ${
-                  i === index ? "w-4 bg-white" : "w-1.5 bg-white/50"
-                }`}
-              />
-            ))}
-          </div>
-          <span className="absolute right-2 top-2 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-            {index + 1}/{photos.length}
+          {[{ step: -1, label: "Previous photo", side: "left-0", Icon: ChevronLeft }, { step: 1, label: "Next photo", side: "right-0", Icon: ChevronRight }].map(({ step, label, side, Icon }) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              onClick={() => move(step)}
+              className={cn(
+                "absolute bottom-0 z-10 grid h-9 w-9 place-items-center bg-white/90 text-ink hover:bg-white",
+                side,
+              )}
+            >
+              <Icon size={18} aria-hidden />
+            </button>
+          ))}
+          <span className="absolute bottom-0 left-1/2 grid h-7 -translate-x-1/2 place-items-center bg-ink/75 px-2.5 text-[12.5px] tabular-nums text-white">
+            {index + 1} / {photos.length}
           </span>
         </>
       ) : null}

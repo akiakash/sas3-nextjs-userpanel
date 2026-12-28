@@ -1,92 +1,49 @@
 "use client";
 
-type StockPhotoCollageProps = {
-  urls: string[];
-  alt: string;
-};
+import { useState } from "react";
+import { CarFront, Expand } from "lucide-react";
+import { AuctionPhotoLightbox } from "@/features/auction/components/AuctionPhotoLightbox";
+import { cn } from "@/lib/utils";
 
-function cleanUrls(urls: string[]): string[] {
-  return urls
-    .map((url) => (typeof url === "string" ? url.trim() : ""))
-    .filter((url) => url.length > 0);
-}
-
-/** Prefer 2nd photo as lead when available; rest follow in original order minus lead. */
-function orderedPhotos(urls: string[]): string[] {
-  const photos = cleanUrls(urls);
-  if (photos.length <= 1) return photos;
-  const lead = photos[1];
-  const rest = photos.filter((_, i) => i !== 1);
-  return [lead, ...rest];
-}
-
-export default function StockPhotoCollage({ urls, alt }: StockPhotoCollageProps) {
-  const photos = orderedPhotos(urls);
+/** Large photo with small ones under it. The large photo opens the full-screen viewer. */
+export default function PhotoGallery({ urls, alt }: { urls: string[]; alt: string }) {
+  const photos = urls.filter((url) => typeof url === "string" && url.trim());
+  const [index, setIndex] = useState(photos.length > 1 ? 1 : 0);
+  const [open, setOpen] = useState(false);
 
   if (photos.length === 0) {
     return (
-      <div className="flex aspect-[16/10] items-center justify-center rounded-2xl border border-zinc-200 bg-zinc-100 text-sm font-semibold text-zinc-400">
-        No photos
+      <div className="grid aspect-[4/3] place-items-center rounded-lg bg-concrete text-steel">
+        <span className="grid justify-items-center gap-2"><CarFront size={36} strokeWidth={1.5} aria-hidden />No photos yet</span>
       </div>
     );
   }
-
-  if (photos.length === 1) {
-    return (
-      <a
-        href={photos[0]}
-        target="_blank"
-        rel="noreferrer"
-        className="block overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100"
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={photos[0]}
-          alt={alt}
-          className="aspect-[16/10] w-full object-cover"
-          loading="lazy"
-        />
-      </a>
-    );
-  }
-
-  const [lead, ...rest] = photos;
-
   return (
-    <div className="grid h-[min(420px,70vw)] grid-cols-1 gap-1 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-200 sm:grid-cols-3">
-      <a
-        href={lead}
-        target="_blank"
-        rel="noreferrer"
-        className="relative block min-h-[200px] overflow-hidden bg-zinc-100 sm:col-span-2 sm:h-full"
-      >
+    <div>
+      <button type="button" className="group relative block w-full overflow-hidden rounded-lg bg-concrete" onClick={() => setOpen(true)} aria-label={`Open photo ${index + 1} of ${photos.length}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={lead}
-          alt={`${alt} — main`}
-          className="h-full w-full object-cover"
-          loading="lazy"
-        />
-      </a>
-      <div className="flex max-h-[220px] flex-col gap-1 overflow-y-auto sm:max-h-none sm:h-full">
-        {rest.map((url, index) => (
-          <a
-            key={`${url}-${index}`}
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            className="relative block min-h-[88px] flex-1 overflow-hidden bg-zinc-100"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={url}
-              alt={`${alt} ${index + 2}`}
-              className="h-full w-full object-cover"
-              loading="lazy"
-            />
-          </a>
-        ))}
-      </div>
+        <img src={photos[index]} alt={alt} className="aspect-[4/3] w-full object-cover" />
+        <span className="absolute bottom-0 right-0 flex h-9 items-center gap-2 bg-ink/80 px-3 text-sm text-white"><Expand size={15} aria-hidden /> {index + 1} / {photos.length}</span>
+      </button>
+      {photos.length > 1 ? (
+        <ul className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-6 lg:grid-cols-7">
+          {photos.map((url, position) => (
+            <li key={`${url}-${position}`}>
+              <button
+                type="button"
+                aria-label={`Show photo ${position + 1}`}
+                aria-pressed={position === index}
+                onClick={() => setIndex(position)}
+                className={cn("block w-full overflow-hidden rounded-sm bg-concrete outline-offset-1", position === index && "outline-2 outline-red")}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {open ? <AuctionPhotoLightbox images={photos} index={index} title={alt} onClose={() => setOpen(false)} onIndexChange={setIndex} /> : null}
     </div>
   );
 }
